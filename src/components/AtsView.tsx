@@ -301,7 +301,7 @@ export const AtsView: React.FC<AtsViewProps> = ({
           />
         ) : (
           analysis && (
-            <div className="analyze-layout">
+            <div className="analysis-workspace">
               <CvVisualizer
                 cvText={activeText}
                 doc={doc}

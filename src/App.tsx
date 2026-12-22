@@ -151,22 +151,22 @@ export default function App() {
         <div className="topbar-actions">
           <button
             type="button"
-            className="theme-btn"
+            className="btn btn-icon"
             onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
             aria-label={theme === 'light' ? 'Mode sombre' : 'Mode clair'}
             title={theme === 'light' ? 'Mode sombre' : 'Mode clair'}
           >
-            {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
           </button>
 
           <button
             type="button"
-            className="theme-btn"
+            className="btn btn-icon"
             onClick={() => void handleLogout()}
             aria-label="Se déconnecter"
             title="Se déconnecter"
           >
-            <LogOut size={15} />
+            <LogOut size={16} />
           </button>
         </div>
       </header>
