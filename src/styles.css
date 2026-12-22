@@ -1,5 +1,27 @@
 /* Candidature Hub — Styles principaux (OKLCH, sobre, Clair/Sombre AA) */
 
+:root {
+  color-scheme: light;
+  accent-color: var(--primary);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+.brand-title {
+  white-space: nowrap;
+}
+
+.topbar .step-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.topbar .step-tabs::-webkit-scrollbar {
+  display: none;
+}
+
 .hub-main {
   flex: 1;
   min-height: calc(100vh - 58px);
@@ -498,6 +520,7 @@
   border-radius: 6px;
   border: 1px solid transparent;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .status-pill {
@@ -1269,6 +1292,15 @@
   padding: 5px 9px;
   font-size: 0.8rem;
   max-width: 220px;
+  height: 32px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.field-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .field-input:focus,
