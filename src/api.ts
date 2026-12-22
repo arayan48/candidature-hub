@@ -1,10 +1,15 @@
 import type {
+  AnalyticsData,
   Application,
-  DashboardStats,
+  Contact,
+  CoverLetter,
+  Interview,
   McpAuditLog,
   McpScope,
   McpToken,
   SavedCv,
+  SessionItem,
+  UserProfile,
 } from './types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -26,35 +31,46 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   auth: {
     status: () =>
-      request<{ configured: boolean; authenticated: boolean; publicUrl: string }>(
-        '/api/auth/status'
-      ),
-    setup: (password: string) =>
-      request<{ ok: boolean }>('/api/auth/setup', {
+      request<{
+        authenticated: boolean;
+        user: UserProfile | null;
+        allowSignup: boolean;
+        hasUsers: boolean;
+        publicUrl: string;
+        oauth: { google: boolean; github: boolean };
+      }>('/api/auth/status'),
+    register: (payload: { name: string; email: string; password: string }) =>
+      request<{ user: UserProfile }>('/api/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ password }),
+        body: JSON.stringify(payload),
       }),
-    login: (password: string) =>
-      request<{ ok: boolean }>('/api/auth/login', {
+    login: (payload: { email: string; password: string }) =>
+      request<{ user: UserProfile }>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ password }),
+        body: JSON.stringify(payload),
       }),
-    logout: () =>
-      request<{ ok: boolean }>('/api/auth/logout', {
+    logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+    updateProfile: (payload: { name?: string; weekly_goal?: number; followup_days?: number }) =>
+      request<{ user: UserProfile }>('/api/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    changePassword: (payload: { current_password?: string; new_password: string }) =>
+      request<{ ok: boolean }>('/api/auth/password', {
         method: 'POST',
+        body: JSON.stringify(payload),
       }),
+    sessions: () => request<{ items: SessionItem[]; currentSessionId: string }>('/api/auth/sessions'),
+    revokeSession: (id: string) =>
+      request<{ ok: boolean }>(`/api/auth/sessions/${id}`, { method: 'DELETE' }),
+    unlinkOAuth: (provider: 'google' | 'github') =>
+      request<{ ok: boolean }>(`/api/auth/oauth/${provider}`, { method: 'DELETE' }),
   },
 
   applications: {
-    stats: () => request<DashboardStats>('/api/applications/stats'),
-    list: (params?: { category?: string; status?: string; q?: string }) => {
-      const qs = new URLSearchParams();
-      if (params?.category) qs.set('category', params.category);
-      if (params?.status) qs.set('status', params.status);
-      if (params?.q) qs.set('q', params.q);
-      const suffix = qs.toString() ? `?${qs.toString()}` : '';
-      return request<{ items: Application[] }>(`/api/applications${suffix}`);
-    },
+    analytics: () => request<AnalyticsData>('/api/applications/analytics'),
+    list: () => request<{ items: Application[] }>('/api/applications'),
+    get: (id: string) => request<Application>(`/api/applications/${id}`),
     create: (payload: Partial<Application>) =>
       request<Application>('/api/applications', {
         method: 'POST',
@@ -65,10 +81,46 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(payload),
       }),
+    markFollowup: (id: string, nextDays?: number) =>
+      request<Application>(`/api/applications/${id}/followup`, {
+        method: 'POST',
+        body: JSON.stringify({ next_days: nextDays }),
+      }),
     delete: (id: string) =>
-      request<{ ok: boolean }>(`/api/applications/${id}`, {
+      request<{ ok: boolean }>(`/api/applications/${id}`, { method: 'DELETE' }),
+    addContact: (appId: string, payload: Partial<Contact>) =>
+      request<Contact>(`/api/applications/${appId}/contacts`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    deleteContact: (appId: string, contactId: string) =>
+      request<{ ok: boolean }>(`/api/applications/${appId}/contacts/${contactId}`, {
         method: 'DELETE',
       }),
+  },
+
+  interviews: {
+    list: () => request<{ items: Interview[] }>('/api/interviews'),
+    create: (payload: {
+      application_id: string;
+      title: string;
+      interview_type: Interview['interview_type'];
+      scheduled_at: string;
+      duration_min: number;
+      location_or_link?: string;
+      prep_notes?: string;
+    }) =>
+      request<Interview>('/api/interviews', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    update: (id: string, payload: Partial<Omit<Interview, 'completed'>> & { completed?: boolean }) =>
+      request<Interview>(`/api/interviews/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    delete: (id: string) =>
+      request<{ ok: boolean }>(`/api/interviews/${id}`, { method: 'DELETE' }),
   },
 
   cvs: {
@@ -76,6 +128,8 @@ export const api = {
     create: (payload: {
       name: string;
       category: SavedCv['category'];
+      version?: string;
+      tags?: string;
       file_name?: string | null;
       content_text: string;
       notes?: string;
@@ -89,10 +143,27 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(payload),
       }),
-    delete: (id: string) =>
-      request<{ ok: boolean }>(`/api/cvs/${id}`, {
-        method: 'DELETE',
+    delete: (id: string) => request<{ ok: boolean }>(`/api/cvs/${id}`, { method: 'DELETE' }),
+  },
+
+  letters: {
+    list: () => request<{ items: CoverLetter[] }>('/api/letters'),
+    create: (payload: {
+      name: string;
+      category: CoverLetter['category'];
+      content_text: string;
+      notes?: string;
+    }) =>
+      request<CoverLetter>('/api/letters', {
+        method: 'POST',
+        body: JSON.stringify(payload),
       }),
+    update: (id: string, payload: Partial<CoverLetter>) =>
+      request<CoverLetter>(`/api/letters/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    delete: (id: string) => request<{ ok: boolean }>(`/api/letters/${id}`, { method: 'DELETE' }),
   },
 
   tokens: {
@@ -103,13 +174,8 @@ export const api = {
         body: JSON.stringify(payload),
       }),
     revoke: (id: string) =>
-      request<{ ok: boolean }>(`/api/tokens/${id}/revoke`, {
-        method: 'POST',
-      }),
-    delete: (id: string) =>
-      request<{ ok: boolean }>(`/api/tokens/${id}`, {
-        method: 'DELETE',
-      }),
+      request<{ ok: boolean }>(`/api/tokens/${id}/revoke`, { method: 'POST' }),
+    delete: (id: string) => request<{ ok: boolean }>(`/api/tokens/${id}`, { method: 'DELETE' }),
     audit: () => request<{ items: McpAuditLog[] }>('/api/tokens/audit?limit=40'),
   },
 };

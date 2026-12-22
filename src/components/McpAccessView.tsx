@@ -1,20 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Ban,
-  Check,
-  Copy,
-  KeyRound,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Trash2,
-} from 'lucide-react';
+import { Ban, Check, Copy, KeyRound, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import {
   type McpAuditLog,
   type McpScope,
   type McpToken,
-  SCOPE_META,
+  SCOPE_LABELS,
 } from '../types';
 
 interface McpAccessViewProps {
@@ -38,6 +29,7 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
     'read:applications',
     'write:applications',
     'read:cvs',
+    'read:interviews',
     'run:ats',
   ]);
   const [expiresInDays, setExpiresInDays] = useState<string>('90');
@@ -66,7 +58,7 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
     e.preventDefault();
     setError(null);
     if (scopes.length === 0) {
-      setError('Sélectionne au moins une permission.');
+      setError('Sélectionner au moins une permission.');
       return;
     }
     setCreating(true);
@@ -80,22 +72,10 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
       setName('');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors de la création');
+      setError(err instanceof Error ? err.message : 'Erreur de création');
     } finally {
       setCreating(false);
     }
-  };
-
-  const handleRevoke = async (token: McpToken) => {
-    if (!window.confirm(`Révoquer immédiatement l'accès du token "${token.name}" ?`)) return;
-    await api.tokens.revoke(token.id);
-    await load();
-  };
-
-  const handleDelete = async (token: McpToken) => {
-    if (!window.confirm(`Supprimer définitivement le token "${token.name}" ?`)) return;
-    await api.tokens.delete(token.id);
-    await load();
   };
 
   const copyText = async (id: string, value: string) => {
@@ -111,7 +91,7 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
         'candidature-hub': {
           url: mcpEndpoint,
           headers: {
-            Authorization: `Bearer ${revealedSecret || 'ch_live_TON_TOKEN_ICI'}`,
+            Authorization: `Bearer ${revealedSecret || 'ch_live_...'}`,
           },
         },
       },
@@ -123,11 +103,9 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
   return (
     <div className="hub-container">
       <div className="page-head">
-        <div>
-          <h2 className="page-title">Accès IA & Serveur MCP</h2>
-          <p className="page-subtitle">
-            Endpoint distant <code className="inline-code">{mcpEndpoint}</code> protégé par tokens approuvés. Seules les IA munies d’un token actif peuvent lire ou modifier tes données.
-          </p>
+        <div className="toolbar-left">
+          <h2 className="page-title">Clés MCP</h2>
+          <code className="inline-code">{mcpEndpoint}</code>
         </div>
         <button type="button" className="btn-secondary" onClick={() => void load()}>
           <RefreshCw size={14} />
@@ -139,20 +117,19 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
         <section className="panel-card">
           <div className="panel-head">
             <KeyRound size={16} />
-            <h3>Générer un token approuvé</h3>
+            <h3>Nouveau token</h3>
           </div>
 
           <form className="modal-form" onSubmit={handleCreate}>
             <div className="form-grid-2">
               <label className="field-label">
-                <span>Nom du client IA *</span>
+                <span>Nom *</span>
                 <input
-                  type="text"
                   className="field-input"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ex : Antigravity, Claude Desktop..."
+                  placeholder="Client MCP"
                 />
               </label>
 
@@ -166,24 +143,20 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
                   <option value="30">30 jours</option>
                   <option value="90">90 jours</option>
                   <option value="365">1 an</option>
-                  <option value="">Sans expiration</option>
+                  <option value="">Illimitée</option>
                 </select>
               </label>
             </div>
 
-            <div className="scopes-list">
-              <span className="field-label-title">Permissions accordées</span>
-              {SCOPE_META.map((s) => (
-                <label key={s.id} className="scope-item">
+            <div className="scopes-grid">
+              {SCOPE_LABELS.map((s) => (
+                <label key={s.id} className="scope-check">
                   <input
                     type="checkbox"
                     checked={scopes.includes(s.id)}
                     onChange={() => toggleScope(s.id)}
                   />
-                  <div>
-                    <div className="scope-name">{s.label}</div>
-                    <div className="scope-desc">{s.desc}</div>
-                  </div>
+                  <span>{s.label}</span>
                 </label>
               ))}
             </div>
@@ -192,22 +165,18 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
 
             <button type="submit" className="btn-primary" disabled={creating}>
               <Plus size={14} />
-              {creating ? 'Création...' : 'Approuver et créer le token'}
+              Générer le token
             </button>
           </form>
         </section>
 
         <section className="panel-card">
           <div className="panel-head">
-            <ShieldCheck size={16} />
-            <h3>Configuration client MCP</h3>
+            <h3>Configuration client</h3>
           </div>
 
           {revealedSecret && (
             <div className="secret-banner">
-              <div className="secret-banner-title">
-                Token généré (affiché une seule fois, copie-le maintenant)
-              </div>
               <div className="secret-row">
                 <code>{revealedSecret}</code>
                 <button
@@ -222,10 +191,6 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
             </div>
           )}
 
-          <p className="panel-help">
-            Ajoute ce bloc dans la configuration MCP de ton assistant pour le connecter à ton instance.
-          </p>
-
           <div className="code-block-wrap">
             <pre className="code-block">{configSnippet}</pre>
             <button
@@ -234,7 +199,7 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
               onClick={() => void copyText('snippet', configSnippet)}
             >
               {copiedKey === 'snippet' ? <Check size={13} /> : <Copy size={13} />}
-              {copiedKey === 'snippet' ? 'Copié' : 'Copier JSON'}
+              {copiedKey === 'snippet' ? 'Copié' : 'Copier'}
             </button>
           </div>
         </section>
@@ -242,10 +207,10 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
 
       <section className="table-card section-gap">
         <div className="card-section-head">
-          <h3>Tokens d’accès ({tokens.length})</h3>
+          <h3>Tokens ({tokens.length})</h3>
         </div>
         {tokens.length === 0 ? (
-          <div className="empty-state-sm">Aucun token généré.</div>
+          <div className="empty-state-sm">Aucun token.</div>
         ) : (
           <div className="table-scroll">
             <table className="data-table">
@@ -294,7 +259,10 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
                               type="button"
                               className="icon-btn"
                               title="Révoquer"
-                              onClick={() => handleRevoke(t)}
+                              onClick={async () => {
+                                await api.tokens.revoke(t.id);
+                                await load();
+                              }}
                             >
                               <Ban size={14} />
                             </button>
@@ -303,7 +271,10 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
                             type="button"
                             className="icon-btn icon-btn-danger"
                             title="Supprimer"
-                            onClick={() => handleDelete(t)}
+                            onClick={async () => {
+                              await api.tokens.delete(t.id);
+                              await load();
+                            }}
                           >
                             <Trash2 size={14} />
                           </button>
@@ -320,19 +291,19 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
 
       <section className="table-card section-gap">
         <div className="card-section-head">
-          <h3>Journal des appels IA</h3>
+          <h3>Journal d’accès</h3>
         </div>
         {audit.length === 0 ? (
-          <div className="empty-state-sm">Aucun appel MCP enregistré pour le moment.</div>
+          <div className="empty-state-sm">Aucun appel enregistré.</div>
         ) : (
           <div className="table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Date (Paris)</th>
+                  <th>Date</th>
                   <th>Token</th>
-                  <th>Outil MCP</th>
-                  <th>Résultat</th>
+                  <th>Outil</th>
+                  <th>Statut</th>
                   <th>Détail</th>
                 </tr>
               </thead>
@@ -348,7 +319,7 @@ export const McpAccessView: React.FC<McpAccessViewProps> = ({ publicUrl }) => {
                           log.status === 'ok' ? 'status-positif' : 'status-negatif'
                         }`}
                       >
-                        {log.status === 'ok' ? 'Autorisé' : 'Refusé'}
+                        {log.status === 'ok' ? 'OK' : 'Refusé'}
                       </span>
                     </td>
                     <td className="cell-sub">{log.summary}</td>

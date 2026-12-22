@@ -1,23 +1,50 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
+  BarChart3,
+  Calendar,
   FileText,
   Gauge,
   KeyRound,
   LayoutDashboard,
   LogOut,
   Moon,
+  Settings,
   Sun,
 } from 'lucide-react';
 import { api } from './api';
-import type { Application, DashboardStats, SavedCv } from './types';
+import type {
+  AnalyticsData,
+  Application,
+  CoverLetter,
+  Interview,
+  SavedCv,
+  UserProfile,
+} from './types';
 import { BrandLogo } from './components/BrandLogo';
 import { AuthScreen } from './components/AuthScreen';
 import { DashboardView } from './components/DashboardView';
-import { CvLibraryView } from './components/CvLibraryView';
-import { AtsView } from './components/AtsView';
-import { McpAccessView } from './components/McpAccessView';
 
-type Tab = 'dashboard' | 'cvs' | 'ats' | 'mcp';
+// Chargement paresseux des modules lourds (notamment pdfjs-dist / mammoth dans l'ATS)
+const AgendaView = lazy(() =>
+  import('./components/AgendaView').then((m) => ({ default: m.AgendaView }))
+);
+const DocumentsView = lazy(() =>
+  import('./components/DocumentsView').then((m) => ({ default: m.DocumentsView }))
+);
+const AtsView = lazy(() =>
+  import('./components/AtsView').then((m) => ({ default: m.AtsView }))
+);
+const StatsView = lazy(() =>
+  import('./components/StatsView').then((m) => ({ default: m.StatsView }))
+);
+const McpAccessView = lazy(() =>
+  import('./components/McpAccessView').then((m) => ({ default: m.McpAccessView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+
+type Tab = 'dashboard' | 'agenda' | 'documents' | 'ats' | 'stats' | 'mcp' | 'settings';
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -29,37 +56,61 @@ export default function App() {
 
   const [authState, setAuthState] = useState<{
     loading: boolean;
-    configured: boolean;
     authenticated: boolean;
+    user: UserProfile | null;
+    allowSignup: boolean;
+    hasUsers: boolean;
     publicUrl: string;
+    oauth: { google: boolean; github: boolean };
   }>({
     loading: true,
-    configured: true,
     authenticated: false,
+    user: null,
+    allowSignup: true,
+    hasUsers: false,
     publicUrl: typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000',
+    oauth: { google: false, github: false },
   });
 
-  const [tab, setTab] = useState<Tab>('dashboard');
+  const [tab, setTab] = useState<Tab>(() => {
+    if (typeof window !== 'undefined') {
+      const t = new URLSearchParams(window.location.search).get('tab');
+      if (t === 'settings') return 'settings';
+    }
+    return 'dashboard';
+  });
+
   const [applications, setApplications] = useState<Application[]>([]);
-  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [interviews, setInterviews] = useState<Interview[]>([]);
   const [cvs, setCvs] = useState<SavedCv[]>([]);
+  const [letters, setLetters] = useState<CoverLetter[]>([]);
 
   const [atsCvId, setAtsCvId] = useState<string | null>(null);
   const [atsAppId, setAtsAppId] = useState<string | null>(null);
+
+  const authError =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('auth_error')
+      : null;
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
   const refreshData = useCallback(async () => {
-    const [appsRes, statsRes, cvsRes] = await Promise.all([
+    const [appsRes, statsRes, ivRes, cvsRes, lettersRes] = await Promise.all([
       api.applications.list(),
-      api.applications.stats(),
+      api.applications.analytics(),
+      api.interviews.list(),
       api.cvs.list(),
+      api.letters.list(),
     ]);
     setApplications(appsRes.items);
-    setStats(statsRes);
+    setAnalytics(statsRes);
+    setInterviews(ivRes.items);
     setCvs(cvsRes.items);
+    setLetters(lettersRes.items);
   }, []);
 
   const checkAuth = useCallback(async () => {
@@ -67,9 +118,12 @@ export default function App() {
       const status = await api.auth.status();
       setAuthState({
         loading: false,
-        configured: status.configured,
         authenticated: status.authenticated,
+        user: status.user,
+        allowSignup: status.allowSignup,
+        hasUsers: status.hasUsers,
         publicUrl: status.publicUrl,
+        oauth: status.oauth,
       });
       if (status.authenticated) {
         await refreshData();
@@ -85,7 +139,7 @@ export default function App() {
 
   const handleLogout = async () => {
     await api.auth.logout();
-    setAuthState((prev) => ({ ...prev, authenticated: false }));
+    setAuthState((prev) => ({ ...prev, authenticated: false, user: null }));
   };
 
   if (authState.loading) {
@@ -96,8 +150,16 @@ export default function App() {
     );
   }
 
-  if (!authState.authenticated) {
-    return <AuthScreen configured={authState.configured} onSuccess={() => void checkAuth()} />;
+  if (!authState.authenticated || !authState.user) {
+    return (
+      <AuthScreen
+        allowSignup={authState.allowSignup}
+        hasUsers={authState.hasUsers}
+        oauth={authState.oauth}
+        authError={authError}
+        onSuccess={() => void checkAuth()}
+      />
+    );
   }
 
   return (
@@ -108,25 +170,36 @@ export default function App() {
           <h1 className="brand-title">Candidature Hub</h1>
         </div>
 
-        <nav className="step-tabs" aria-label="Navigation principale">
+        <nav className="step-tabs" aria-label="Navigation">
           <button
             type="button"
             className={`step-tab ${tab === 'dashboard' ? 'active' : ''}`}
             onClick={() => setTab('dashboard')}
           >
             <LayoutDashboard size={14} />
-            Tableau
-            {stats && <span className="step-badge">{stats.total}</span>}
+            Candidatures
+            {analytics && <span className="step-badge">{analytics.total}</span>}
           </button>
 
           <button
             type="button"
-            className={`step-tab ${tab === 'cvs' ? 'active' : ''}`}
-            onClick={() => setTab('cvs')}
+            className={`step-tab ${tab === 'agenda' ? 'active' : ''}`}
+            onClick={() => setTab('agenda')}
+          >
+            <Calendar size={14} />
+            Agenda
+            {analytics && analytics.followupsDue > 0 && (
+              <span className="step-badge badge-warn">{analytics.followupsDue}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`step-tab ${tab === 'documents' ? 'active' : ''}`}
+            onClick={() => setTab('documents')}
           >
             <FileText size={14} />
-            Mes CV
-            <span className="step-badge">{cvs.length}</span>
+            Documents
           </button>
 
           <button
@@ -135,7 +208,16 @@ export default function App() {
             onClick={() => setTab('ats')}
           >
             <Gauge size={14} />
-            Analyseur ATS
+            ATS
+          </button>
+
+          <button
+            type="button"
+            className={`step-tab ${tab === 'stats' ? 'active' : ''}`}
+            onClick={() => setTab('stats')}
+          >
+            <BarChart3 size={14} />
+            Stats
           </button>
 
           <button
@@ -144,11 +226,21 @@ export default function App() {
             onClick={() => setTab('mcp')}
           >
             <KeyRound size={14} />
-            Accès IA / MCP
+            MCP
           </button>
         </nav>
 
         <div className="topbar-actions">
+          <button
+            type="button"
+            className={`btn btn-icon ${tab === 'settings' ? 'active' : ''}`}
+            onClick={() => setTab('settings')}
+            aria-label="Paramètres"
+            title="Paramètres"
+          >
+            <Settings size={16} />
+          </button>
+
           <button
             type="button"
             className="btn btn-icon"
@@ -163,8 +255,8 @@ export default function App() {
             type="button"
             className="btn btn-icon"
             onClick={() => void handleLogout()}
-            aria-label="Se déconnecter"
-            title="Se déconnecter"
+            aria-label="Déconnexion"
+            title="Déconnexion"
           >
             <LogOut size={16} />
           </button>
@@ -175,8 +267,9 @@ export default function App() {
         {tab === 'dashboard' && (
           <DashboardView
             applications={applications}
-            stats={stats}
+            analytics={analytics}
             cvs={cvs}
+            letters={letters}
             onRefresh={refreshData}
             onOpenInAts={(app) => {
               setAtsAppId(app.id);
@@ -186,28 +279,53 @@ export default function App() {
           />
         )}
 
-        {tab === 'cvs' && (
-          <CvLibraryView
-            cvs={cvs}
-            onRefresh={refreshData}
-            onAnalyzeCv={(cv) => {
-              setAtsCvId(cv.id);
-              setTab('ats');
-            }}
-          />
-        )}
+        <Suspense fallback={<div className="hub-container text-muted">Chargement...</div>}>
+          {tab === 'agenda' && (
+            <AgendaView
+              applications={applications}
+              interviews={interviews}
+              user={authState.user}
+              onRefresh={refreshData}
+            />
+          )}
 
-        {tab === 'ats' && (
-          <AtsView
-            cvs={cvs}
-            applications={applications}
-            initialCvId={atsCvId}
-            initialApplicationId={atsAppId}
-            onRefresh={refreshData}
-          />
-        )}
+          {tab === 'documents' && (
+            <DocumentsView
+              cvs={cvs}
+              letters={letters}
+              onRefresh={refreshData}
+              onAnalyzeCv={(cv) => {
+                setAtsCvId(cv.id);
+                setTab('ats');
+              }}
+              onAnalyzeLetter={() => {
+                setTab('ats');
+              }}
+            />
+          )}
 
-        {tab === 'mcp' && <McpAccessView publicUrl={authState.publicUrl} />}
+          {tab === 'ats' && (
+            <AtsView
+              cvs={cvs}
+              applications={applications}
+              initialCvId={atsCvId}
+              initialApplicationId={atsAppId}
+              onRefresh={refreshData}
+            />
+          )}
+
+          {tab === 'stats' && <StatsView analytics={analytics} />}
+
+          {tab === 'mcp' && <McpAccessView publicUrl={authState.publicUrl} />}
+
+          {tab === 'settings' && (
+            <SettingsView
+              user={authState.user}
+              oauth={authState.oauth}
+              onUserUpdated={checkAuth}
+            />
+          )}
+        </Suspense>
       </main>
     </div>
   );
