@@ -44,6 +44,9 @@ interface ApplicationsPageProps {
   analytics: AnalyticsData | null;
   cvs: SavedCv[];
   letters: CoverLetter[];
+  externalCreateTrigger?: number;
+  externalDrawerId?: string | null;
+  onClearExternalDrawer?: () => void;
   onRefresh: () => Promise<void>;
   onOpenInAts: (app: Application) => void;
 }
@@ -104,6 +107,9 @@ export const ApplicationsPage: React.FC<ApplicationsPageProps> = ({
   analytics,
   cvs,
   letters,
+  externalCreateTrigger,
+  externalDrawerId,
+  onClearExternalDrawer,
   onRefresh,
   onOpenInAts,
 }) => {
@@ -112,12 +118,31 @@ export const ApplicationsPage: React.FC<ApplicationsPageProps> = ({
   const [statusFilter, setStatusFilter] = useState<'' | ApplicationStatus>('');
   const [search, setSearch] = useState('');
 
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<ApplicationStatus | null>(null);
+
   const [drawerId, setDrawerId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Partial<Application>>(emptyForm());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (externalCreateTrigger && externalCreateTrigger > 0) {
+      setEditingId(null);
+      setForm(emptyForm());
+      setError(null);
+      setModalOpen(true);
+    }
+  }, [externalCreateTrigger]);
+
+  React.useEffect(() => {
+    if (externalDrawerId) {
+      setDrawerId(externalDrawerId);
+      onClearExternalDrawer?.();
+    }
+  }, [externalDrawerId, onClearExternalDrawer]);
 
   const today = new Date().toISOString().slice(0, 10);
 
@@ -362,29 +387,36 @@ export const ApplicationsPage: React.FC<ApplicationsPageProps> = ({
                         className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
                       >
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            {app.priority === 'haute' && (
-                              <span className="h-1.5 w-1.5 rounded-full bg-red-500 shrink-0" title="Priorité haute" />
-                            )}
-                            <span className="font-medium text-zinc-900 dark:text-zinc-100">
-                              {app.company}
-                            </span>
-                            {app.url && (
-                              <a
-                                href={app.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                                className="text-zinc-400 hover:text-blue-600"
-                              >
-                                <ExternalLink size={12} />
-                              </a>
-                            )}
-                          </div>
-                          <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            {app.role}
-                            {app.location ? ` · ${app.location}` : ''}
-                            {app.salary ? ` · ${app.salary}` : ''}
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-xs font-semibold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                              {app.company.trim().slice(0, 1).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                {app.priority === 'haute' && (
+                                  <span className="h-1.5 w-1.5 rounded-full bg-red-500 shrink-0" title="Priorité haute" />
+                                )}
+                                <span className="font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                                  {app.company}
+                                </span>
+                                {app.url && (
+                                  <a
+                                    href={app.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="text-zinc-400 hover:text-blue-600"
+                                  >
+                                    <ExternalLink size={12} />
+                                  </a>
+                                )}
+                              </div>
+                              <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
+                                {app.role}
+                                {app.location ? ` · ${app.location}` : ''}
+                                {app.salary ? ` · ${app.salary}` : ''}
+                              </div>
+                            </div>
                           </div>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
@@ -488,23 +520,58 @@ export const ApplicationsPage: React.FC<ApplicationsPageProps> = ({
           <div className="flex gap-3 overflow-x-auto pb-4">
             {KANBAN_COLS.map((col) => {
               const items = filtered.filter((a) => a.status === col.id);
+              const isOver = dragOverCol === col.id;
               return (
                 <div
                   key={col.id}
-                  className="w-60 shrink-0 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/50"
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragOverCol !== col.id) setDragOverCol(col.id);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverCol === col.id) setDragOverCol(null);
+                  }}
+                  onDrop={async (e) => {
+                    e.preventDefault();
+                    const droppedId = e.dataTransfer.getData('text/plain') || draggingId;
+                    setDragOverCol(null);
+                    setDraggingId(null);
+                    if (!droppedId) return;
+                    const target = applications.find((a) => a.id === droppedId);
+                    if (!target || target.status === col.id) return;
+                    await api.applications.update(droppedId, { status: col.id });
+                    await onRefresh();
+                  }}
+                  className={`w-64 shrink-0 rounded-lg border p-2.5 transition-colors ${
+                    isOver
+                      ? 'border-blue-500 bg-blue-50/50 dark:border-blue-500 dark:bg-blue-500/10'
+                      : 'border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/50'
+                  }`}
                 >
                   <div className="flex items-center justify-between px-1 pb-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                     <span>{col.label}</span>
                     <span className="font-mono text-zinc-400">{items.length}</span>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2 min-h-24">
                     {items.map((app) => (
                       <div
                         key={app.id}
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggingId(app.id);
+                          e.dataTransfer.setData('text/plain', app.id);
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragEnd={() => {
+                          setDraggingId(null);
+                          setDragOverCol(null);
+                        }}
                         onClick={() => setDrawerId(app.id)}
-                        className="rounded-md border border-zinc-200 bg-white p-2.5 shadow-2xs hover:border-zinc-300 cursor-pointer dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700"
+                        className={`rounded-md border border-zinc-200 bg-white p-2.5 shadow-2xs hover:border-zinc-300 cursor-grab active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700 ${
+                          draggingId === app.id ? 'opacity-50' : ''
+                        }`}
                       >
-                        <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center justify-between mb-1.5">
                           <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${categoryClass(app.category)}`}>
                             {CATEGORY_LABELS[app.category]}
                           </span>

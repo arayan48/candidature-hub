@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Search,
   Settings,
   Sun,
   X,
@@ -23,6 +24,7 @@ import type {
   UserProfile,
 } from './types';
 import { BrandLogo, SkeletonPage } from './components/ui';
+import { CommandPalette } from './components/CommandPalette';
 import { SetupWizard } from './pages/SetupWizard';
 import { AuthPage } from './pages/AuthPage';
 import { ApplicationsPage } from './pages/ApplicationsPage';
@@ -50,6 +52,20 @@ export default function App() {
   });
 
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [createTrigger, setCreateTrigger] = useState(0);
+  const [extDrawerId, setExtDrawerId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const [auth, setAuth] = useState<{
     loading: boolean;
@@ -199,6 +215,20 @@ export default function App() {
           </button>
         </div>
 
+        <div className="px-2.5 pt-2.5 pb-1">
+          <button
+            type="button"
+            onClick={() => setCmdOpen(true)}
+            className="flex w-full items-center justify-between rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-500 hover:border-zinc-300 hover:text-zinc-800 cursor-pointer dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700"
+          >
+            <span className="flex items-center gap-2">
+              <Search size={13} />
+              Rechercher...
+            </span>
+            <kbd className="font-mono text-[10px] text-zinc-400">⌘K</kbd>
+          </button>
+        </div>
+
         <nav className="p-2.5 space-y-0.5" aria-label="Navigation principale">
           {mainNav.map((item) => {
             const active = tab === item.id;
@@ -323,6 +353,9 @@ export default function App() {
               analytics={analytics}
               cvs={cvs}
               letters={letters}
+              externalCreateTrigger={createTrigger}
+              externalDrawerId={extDrawerId}
+              onClearExternalDrawer={() => setExtDrawerId(null)}
               onRefresh={refreshData}
               onOpenInAts={(app) => {
                 setAtsAppId(app.id);
@@ -375,6 +408,23 @@ export default function App() {
           </Suspense>
         </main>
       </div>
+
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        applications={applications}
+        theme={theme}
+        onSelectTab={(t) => selectTab(t)}
+        onSelectApplication={(app) => {
+          selectTab('applications');
+          setExtDrawerId(app.id);
+        }}
+        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        onQuickCreate={() => {
+          selectTab('applications');
+          setCreateTrigger((n) => n + 1);
+        }}
+      />
     </div>
   );
 }

@@ -36,6 +36,7 @@ export const AtsPage: React.FC<AtsPageProps> = ({
 
   const [docText, setDocText] = useState(SAMPLE_CV);
   const [offerText, setOfferText] = useState(SAMPLE_OFFER);
+  const [cvView, setCvView] = useState<'edit' | 'preview'>('edit');
   const [toast, setToast] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -235,19 +236,70 @@ export const AtsPage: React.FC<AtsPageProps> = ({
         <div className="lg:col-span-7 p-6 space-y-5">
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                {docType === 'cv' ? 'Contenu du CV' : 'Lettre de motivation'}
-              </label>
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  {docType === 'cv' ? 'Contenu du CV' : 'Lettre de motivation'}
+                </label>
+                <div className="inline-flex rounded border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+                  <button
+                    type="button"
+                    onClick={() => setCvView('edit')}
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium cursor-pointer ${
+                      cvView === 'edit'
+                        ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100'
+                        : 'text-zinc-500'
+                    }`}
+                  >
+                    Éditer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCvView('preview')}
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium cursor-pointer ${
+                      cvView === 'preview'
+                        ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100'
+                        : 'text-zinc-500'
+                    }`}
+                  >
+                    Surlignage
+                  </button>
+                </div>
+              </div>
               <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
                 {docText.trim() ? docText.trim().split(/\s+/).length : 0} mots
               </span>
             </div>
-            <textarea
-              className={`${textareaClass} font-mono text-xs leading-relaxed`}
-              rows={13}
-              value={docText}
-              onChange={(e) => setDocText(e.target.value)}
-            />
+            {cvView === 'edit' ? (
+              <textarea
+                className={`${textareaClass} font-mono text-xs leading-relaxed`}
+                rows={13}
+                value={docText}
+                onChange={(e) => setDocText(e.target.value)}
+              />
+            ) : (
+              <div className="max-h-80 overflow-y-auto rounded-md border border-zinc-200 bg-white p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+                {(() => {
+                  const terms = foundKw.map((k) => k.term).filter((t) => t.length >= 2);
+                  if (terms.length === 0) return docText;
+                  const escaped = terms
+                    .sort((a, b) => b.length - a.length)
+                    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+                  const re = new RegExp(`(${escaped.join('|')})`, 'gi');
+                  return docText.split(re).map((part, idx) =>
+                    idx % 2 === 1 ? (
+                      <mark
+                        key={idx}
+                        className="rounded-xs bg-emerald-100 px-0.5 text-emerald-900 dark:bg-emerald-500/25 dark:text-emerald-200"
+                      >
+                        {part}
+                      </mark>
+                    ) : (
+                      part
+                    )
+                  );
+                })()}
+              </div>
+            )}
           </div>
 
           <div>
