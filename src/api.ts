@@ -183,4 +183,41 @@ export const api = {
     delete: (id: string) => request<{ ok: boolean }>(`/api/tokens/${id}`, { method: 'DELETE' }),
     audit: () => request<{ items: McpAuditLog[] }>('/api/tokens/audit?limit=40'),
   },
+
+  admin: {
+    overview: () =>
+      request<{
+        allowSignup: boolean;
+        totals: {
+          users: number;
+          applications: number;
+          cvs: number;
+          activeTokens: number;
+          dbSizeBytes: number;
+        };
+        users: {
+          id: string;
+          name: string;
+          email: string;
+          role: 'admin' | 'user';
+          totp_enabled: number;
+          applications_count: number;
+          cvs_count: number;
+          sessions_count: number;
+          created_at: string;
+        }[];
+      }>('/api/admin/overview'),
+    updateSettings: (allow_signup: boolean) =>
+      request<{ ok: boolean; allowSignup: boolean }>('/api/admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({ allow_signup }),
+      }),
+    setUserRole: (id: string, role: 'admin' | 'user') =>
+      request<{ ok: boolean }>(`/api/admin/users/${id}/role`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      }),
+    deleteUser: (id: string) =>
+      request<{ ok: boolean }>(`/api/admin/users/${id}`, { method: 'DELETE' }),
+  },
 };

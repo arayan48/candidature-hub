@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Database, Download, Link2, Monitor, ShieldCheck, Trash2, User } from 'lucide-react';
+import { Database, Download, Link2, Monitor, Shield, ShieldCheck, Trash2, User } from 'lucide-react';
 import { api } from '../api';
 import { formatParisDate, type SessionItem, type UserProfile } from '../types';
 import { Button, Field, inputClass, PageHeader } from '../components/ui';
@@ -10,7 +10,7 @@ interface SettingsPageProps {
   onUserUpdated: () => Promise<void>;
 }
 
-type Section = 'profile' | 'security' | 'connections' | 'sessions' | 'data';
+type Section = 'profile' | 'security' | 'connections' | 'sessions' | 'data' | 'admin';
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({ user, oauth, onUserUpdated }) => {
   const [section, setSection] = useState<Section>('profile');
@@ -34,15 +34,24 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, oauth, onUserU
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [curSessionId, setCurSessionId] = useState('');
 
+  const [adminData, setAdminData] = useState<Awaited<ReturnType<typeof api.admin.overview>> | null>(
+    null
+  );
+
   const loadSessions = async () => {
     const res = await api.auth.sessions();
     setSessions(res.items);
     setCurSessionId(res.currentSessionId);
   };
 
+  const loadAdmin = async () => {
+    setAdminData(await api.admin.overview());
+  };
+
   useEffect(() => {
     if (section === 'sessions') void loadSessions();
-  }, [section]);
+    if (section === 'admin' && user.role === 'admin') void loadAdmin();
+  }, [section, user.role]);
 
   const linkedGoogle = user.oauth_providers.find((p) => p.provider === 'google');
   const linkedGithub = user.oauth_providers.find((p) => p.provider === 'github');
@@ -53,6 +62,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, oauth, onUserU
     { id: 'connections', label: 'Connexions', icon: <Link2 size={14} /> },
     { id: 'sessions', label: 'Sessions actives', icon: <Monitor size={14} /> },
     { id: 'data', label: 'Données & Export', icon: <Database size={14} /> },
+    ...(user.role === 'admin'
+      ? [{ id: 'admin' as Section, label: 'Administration', icon: <Shield size={14} /> }]
+      : []),
   ];
 
   return (
@@ -409,6 +421,141 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, oauth, onUserU
                   </a>
                 </div>
               </div>
+            </div>
+          )}
+
+          {section === 'admin' && user.role === 'admin' && (
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Instance</h2>
+                {adminData && (
+                  <>
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs dark:border-zinc-800 dark:bg-zinc-900/50">
+                      <div>
+                        <span className="text-zinc-500">Utilisateurs </span>
+                        <span className="font-semibold tabular-nums">{adminData.totals.users}</span>
+                      </div>
+                      <div>
+                        <span className="text-zinc-500">Candidatures </span>
+                        <span className="font-semibold tabular-nums">{adminData.totals.applications}</span>
+                      </div>
+                      <div>
+                        <span className="text-zinc-500">CV </span>
+                        <span className="font-semibold tabular-nums">{adminData.totals.cvs}</span>
+                      </div>
+                      <div>
+                        <span className="text-zinc-500">Tokens MCP actifs </span>
+                        <span className="font-semibold tabular-nums">{adminData.totals.activeTokens}</span>
+                      </div>
+                      <div>
+                        <span className="text-zinc-500">Base SQLite </span>
+                        <span className="font-mono font-semibold tabular-nums">
+                          {Math.max(1, Math.round(adminData.totals.dbSizeBytes / 1024))} Ko
+                        </span>
+                      </div>
+                    </div>
+
+                    <label className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white px-4 py-3 cursor-pointer dark:border-zinc-800 dark:bg-zinc-950">
+                      <div>
+                        <div className="text-[13px] font-medium text-zinc-900 dark:text-zinc-100">
+                          Autoriser les nouvelles inscriptions
+                        </div>
+                        <div className="text-xs text-zinc-500">
+                          Permet à d’autres personnes de créer un compte sur cette instance
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={adminData.allowSignup}
+                        onChange={async (e) => {
+                          await api.admin.updateSettings(e.target.checked);
+                          await loadAdmin();
+                        }}
+                        className="accent-blue-600 h-4 w-4"
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+
+              {adminData && (
+                <div className="space-y-3">
+                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                    Utilisateurs ({adminData.users.length})
+                  </h2>
+                  <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+                    <table className="w-full border-collapse text-left text-[13px]">
+                      <thead>
+                        <tr className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60">
+                          <th className="px-4 py-2.5">Compte</th>
+                          <th className="px-4 py-2.5">Rôle</th>
+                          <th className="px-4 py-2.5">2FA</th>
+                          <th className="px-4 py-2.5">Offres</th>
+                          <th className="px-4 py-2.5 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                        {adminData.users.map((u) => (
+                          <tr key={u.id}>
+                            <td className="px-4 py-2.5">
+                              <div className="font-medium text-zinc-900 dark:text-zinc-100">{u.name}</div>
+                              <div className="text-xs text-zinc-500">{u.email}</div>
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <span
+                                className={`rounded px-2 py-0.5 text-xs font-medium ${
+                                  u.role === 'admin'
+                                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
+                                    : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                                }`}
+                              >
+                                {u.role === 'admin' ? 'Admin' : 'Utilisateur'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-2.5 text-xs">
+                              {u.totp_enabled ? 'Active' : '—'}
+                            </td>
+                            <td className="px-4 py-2.5 font-mono text-xs tabular-nums">
+                              {u.applications_count}
+                            </td>
+                            <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                              {u.id !== user.id && (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <Button
+                                    size="sm"
+                                    onClick={async () => {
+                                      await api.admin.setUserRole(
+                                        u.id,
+                                        u.role === 'admin' ? 'user' : 'admin'
+                                      );
+                                      await loadAdmin();
+                                    }}
+                                  >
+                                    {u.role === 'admin' ? 'Rétrograder' : 'Passer admin'}
+                                  </Button>
+                                  <button
+                                    type="button"
+                                    title="Supprimer le compte"
+                                    onClick={async () => {
+                                      if (!window.confirm(`Supprimer le compte ${u.email} et toutes ses données ?`))
+                                        return;
+                                      await api.admin.deleteUser(u.id);
+                                      await loadAdmin();
+                                    }}
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 cursor-pointer"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

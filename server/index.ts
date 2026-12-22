@@ -10,6 +10,7 @@ import { interviewsRouter } from './routes/interviews.js';
 import { cvsRouter } from './routes/cvs.js';
 import { lettersRouter } from './routes/letters.js';
 import { tokensRouter } from './routes/tokens.js';
+import { adminRouter } from './routes/admin.js';
 import { handleMcpRequest } from './mcp.js';
 
 bootstrapAdminFromEnv();
@@ -46,6 +47,7 @@ app.use('/api/interviews', requireAuth, interviewsRouter);
 app.use('/api/cvs', requireAuth, cvsRouter);
 app.use('/api/letters', requireAuth, lettersRouter);
 app.use('/api/tokens', requireAuth, tokensRouter);
+app.use('/api/admin', requireAuth, adminRouter);
 
 app.all('/mcp', mcpLimiter, (req, res) => {
   void handleMcpRequest(req, res);
