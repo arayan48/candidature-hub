@@ -149,11 +149,14 @@ export function sanitizeUser(user: UserRow) {
 }
 
 export function isSignupAllowed(): boolean {
+  const count = (db.prepare('SELECT COUNT(*) as c FROM users').get() as { c: number }).c;
+  if (count === 0) return true;
+  const dbSetting = db
+    .prepare("SELECT value FROM settings WHERE key = 'allow_signup'")
+    .get() as { value: string } | undefined;
+  if (dbSetting) return dbSetting.value === 'true';
   const env = process.env.ALLOW_SIGNUP;
-  if (env === 'false' || env === '0') {
-    const count = (db.prepare('SELECT COUNT(*) as c FROM users').get() as { c: number }).c;
-    return count === 0;
-  }
+  if (env === 'false' || env === '0') return false;
   return true;
 }
 

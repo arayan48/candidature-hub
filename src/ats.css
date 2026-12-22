@@ -1,48 +1,48 @@
 :root {
-  /* Palette OKLCH — Restrained Product UI anchored on seed hue 140° */
-  --bg: oklch(1 0 0);
-  --canvas-bg: oklch(0.968 0.004 140);
-  --surface: oklch(0.982 0.003 140);
-  --surface-elevated: oklch(1 0 0);
-  --surface-subtle: oklch(0.946 0.006 140);
+  /* Palette standard Slate / Bleu (Clair) */
+  --bg: #ffffff;
+  --canvas-bg: #f8fafc;
+  --surface: #f1f5f9;
+  --surface-elevated: #ffffff;
+  --surface-subtle: #e2e8f0;
 
-  --border: oklch(0.895 0.006 140);
-  --border-strong: oklch(0.80 0.01 140);
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
 
-  --ink: oklch(0.16 0.01 140);
-  --ink-secondary: oklch(0.39 0.012 140);
-  --muted: oklch(0.49 0.01 140);
+  --ink: #0f172a;
+  --ink-secondary: #475569;
+  --muted: #64748b;
 
-  --primary: oklch(0.44 0.115 142);
-  --primary-hover: oklch(0.38 0.115 142);
-  --primary-soft: oklch(0.942 0.03 142);
-  --primary-ink: oklch(0.28 0.085 142);
-  --on-primary: oklch(0.99 0 0);
-  --logo-beam: oklch(0.88 0.11 148);
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-soft: #eff6ff;
+  --primary-ink: #1d4ed8;
+  --on-primary: #ffffff;
+  --logo-beam: #93c5fd;
 
-  --accent: oklch(0.46 0.12 248);
-  --accent-soft: oklch(0.942 0.026 248);
-  --accent-ink: oklch(0.30 0.09 248);
+  --accent: #0284c7;
+  --accent-soft: #e0f2fe;
+  --accent-ink: #0369a1;
 
-  --good: oklch(0.45 0.115 142);
-  --good-soft: oklch(0.938 0.034 142);
-  --good-ink: oklch(0.27 0.085 142);
+  --good: #16a34a;
+  --good-soft: #dcfce7;
+  --good-ink: #15803d;
 
-  --warn: oklch(0.55 0.135 70);
-  --warn-soft: oklch(0.952 0.038 78);
-  --warn-ink: oklch(0.35 0.095 62);
+  --warn: #d97706;
+  --warn-soft: #fef3c7;
+  --warn-ink: #b45309;
 
-  --bad: oklch(0.51 0.165 24);
-  --bad-soft: oklch(0.948 0.034 24);
-  --bad-ink: oklch(0.35 0.125 24);
+  --bad: #dc2626;
+  --bad-soft: #fee2e2;
+  --bad-ink: #b91c1c;
 
-  --paper-bg: oklch(1 0 0);
-  --paper-border: oklch(0.88 0.005 140);
-  --paper-shadow: 0 1px 2px oklch(0.15 0 0 / 0.04), 0 12px 32px oklch(0.15 0 0 / 0.05);
+  --paper-bg: #ffffff;
+  --paper-border: #e2e8f0;
+  --paper-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.06);
 
-  --radius-sm: 7px;
-  --radius-md: 11px;
-  --radius-lg: 16px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
@@ -52,41 +52,42 @@
 }
 
 [data-theme='dark'] {
-  --bg: oklch(0.115 0 0);
-  --canvas-bg: oklch(0.09 0 0);
-  --surface: oklch(0.148 0.004 140);
-  --surface-elevated: oklch(0.178 0.005 140);
-  --surface-subtle: oklch(0.215 0.007 140);
+  /* Palette standard Zinc / Bleu (Sombre) */
+  --bg: #09090b;
+  --canvas-bg: #09090b;
+  --surface: #121215;
+  --surface-elevated: #18181b;
+  --surface-subtle: #27272a;
 
-  --border: oklch(0.265 0.007 140);
-  --border-strong: oklch(0.365 0.01 140);
+  --border: #27272a;
+  --border-strong: #3f3f46;
 
-  --ink: oklch(0.945 0.004 140);
-  --ink-secondary: oklch(0.77 0.007 140);
-  --muted: oklch(0.64 0.008 140);
+  --ink: #fafafa;
+  --ink-secondary: #a1a1aa;
+  --muted: #71717a;
 
-  --primary: oklch(0.65 0.13 142);
-  --primary-hover: oklch(0.71 0.13 142);
-  --primary-soft: oklch(0.225 0.042 142);
-  --primary-ink: oklch(0.86 0.085 142);
-  --on-primary: oklch(0.12 0.02 142);
-  --logo-beam: oklch(0.95 0.06 146);
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --primary-soft: rgba(59, 130, 246, 0.14);
+  --primary-ink: #93c5fd;
+  --on-primary: #ffffff;
+  --logo-beam: #bfdbfe;
 
-  --accent: oklch(0.68 0.12 248);
-  --accent-soft: oklch(0.23 0.042 248);
-  --accent-ink: oklch(0.86 0.08 248);
+  --accent: #38bdf8;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --accent-ink: #7dd3fc;
 
-  --good: oklch(0.67 0.13 142);
-  --good-soft: oklch(0.22 0.042 142);
-  --good-ink: oklch(0.86 0.085 142);
+  --good: #22c55e;
+  --good-soft: rgba(34, 197, 94, 0.14);
+  --good-ink: #86efac;
 
-  --warn: oklch(0.76 0.13 75);
-  --warn-soft: oklch(0.24 0.048 72);
-  --warn-ink: oklch(0.89 0.085 78);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.14);
+  --warn-ink: #fcd34d;
 
-  --bad: oklch(0.68 0.155 24);
-  --bad-soft: oklch(0.24 0.052 24);
-  --bad-ink: oklch(0.89 0.085 24);
+  --bad: #ef4444;
+  --bad-soft: rgba(239, 68, 68, 0.14);
+  --bad-ink: #fca5a5;
 
   --paper-bg: oklch(0.145 0.004 140);
   --paper-border: oklch(0.26 0.007 140);

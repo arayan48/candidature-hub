@@ -1,31 +1,24 @@
 # Charte graphique — Candidature Hub
 
-## Principes
-- Interface de travail sobre, dense mais lisible, sans effets décoratifs gratuits ni textes superflus.
-- Mode clair et mode sombre natifs, contrastes WCAG AA vérifiés sur chaque surface.
-- Aucun emoji en guise d'icône : uniquement des icônes vectorielles trait fin (Lucide).
-
-## Palette (OKLCH, teinte d'ancrage 142°)
-- **Fonds (Clair / Sombre)** :
-  - Canevas : `oklch(0.968 0.004 140)` / `oklch(0.09 0 0)`
-  - Surface : `oklch(0.982 0.003 140)` / `oklch(0.148 0.004 140)`
-  - Carte élevée : `oklch(1 0 0)` / `oklch(0.178 0.005 140)`
-- **Accent principal (Vert forêt sobre)** : `oklch(0.44 0.115 142)` / `oklch(0.65 0.13 142)`
-- **Sémantique** :
-  - Positif / Offre : Vert (`--good`)
-  - Entretien / Relance : Ambre (`--warn`)
-  - Refus / Alerte : Rouge (`--bad`)
-  - Stage / Info : Bleu ardoise (`--accent`)
+## Palette standard (Tailwind Slate / Zinc + Bleu `#2563EB`)
+- **Mode clair (défaut)** :
+  - Fond page : `#F8FAFC` (Slate 50)
+  - Cartes : `#FFFFFF`
+  - Bordures : `#E2E8F0` (Slate 200)
+  - Texte principal / secondaire : `#0F172A` (Slate 900) / `#475569` (Slate 600)
+  - Action principale : `#2563EB` (Blue 600), survol `#1D4ED8` (Blue 700)
+- **Mode sombre** :
+  - Fond page : `#09090B` (Zinc 950)
+  - Cartes : `#18181B` (Zinc 900)
+  - Bordures : `#27272A` (Zinc 800)
+  - Texte principal / secondaire : `#FAFAFA` / `#A1A1AA`
+  - Action principale : `#3B82F6` (Blue 500)
+- **Couleurs sémantiques** : Vert `#16A34A` (positif), Ambre `#D97706` (entretien / relance), Rouge `#DC2626` (refus), Bleu ciel `#0284C7` (stage / info).
 
 ## Typographie
-- **Interface** : `Inter`, fallback système (`-apple-system`, `Segoe UI`, `sans-serif`).
-- **Données chiffrées, dates, tokens, code** : `JetBrains Mono`, `ui-monospace`.
-- Échelle : Titre page `21px (650)`, Titre section `15px (600)`, Corps `13.5px`, Métadonnées `12px`.
-
-## Espacement & Rayons
-- Grille de base : `4px` (`8 / 12 / 16 / 20 / 24px`).
-- Rayons : `7px` (boutons, champs), `11px` (cartes, tableaux), `16px` (modales).
+- Interface : `Inter`, fallback système.
+- Dates, chiffres, codes : `JetBrains Mono`, `ui-monospace`.
 
 ## Logo
-- Monogramme géométrique représentant un dossier structuré + coche de validation.
-- Déclinaisons dans `public/` : `logo.svg`, `favicon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `manifest.webmanifest`.
+- Monogramme bleu `#2563EB` sur fond carré arrondi (`logo.svg`, `favicon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`).
+- Utilisé seul dans la barre supérieure (cliquable vers l'accueil).

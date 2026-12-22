@@ -1500,3 +1500,67 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Assistant de première configuration */
+.wizard-card {
+  width: 100%;
+  max-width: 540px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 26px 28px;
+  box-shadow: var(--paper-shadow);
+}
+
+.wizard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.wizard-steps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.wizard-step.active {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.wizard-title {
+  margin: 0 0 4px;
+  font-size: 1.12rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.tour-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tour-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.tour-icon {
+  color: var(--primary);
+  margin-top: 2px;
+  flex-shrink: 0;
+}

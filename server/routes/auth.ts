@@ -62,6 +62,46 @@ authRouter.get('/status', (req, res) => {
   });
 });
 
+authRouter.post('/setup', (req, res) => {
+  const userCount = (db.prepare('SELECT COUNT(*) as c FROM users').get() as { c: number }).c;
+  if (userCount > 0) {
+    res.status(409).json({ error: 'L’instance est déjà configurée.' });
+    return;
+  }
+
+  const schema = z.object({
+    name: z.string().trim().min(2, 'Nom requis (2 caractères min.)').max(80),
+    email: z.string().trim().email('Adresse e-mail invalide').max(160),
+    password: z.string().min(8, 'Mot de passe : 8 caractères minimum').max(128),
+    weekly_goal: z.number().int().min(1).max(100).default(5),
+    followup_days: z.number().int().min(1).max(60).default(7),
+    allow_signup: z.boolean().default(false),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Données invalides' });
+    return;
+  }
+
+  const d = parsed.data;
+  const { hash, salt } = hashPassword(d.password);
+  const id = newId();
+  const now = nowIso();
+
+  db.prepare(
+    `INSERT INTO users (id, email, name, password_hash, password_salt, role, weekly_goal, followup_days, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 'admin', ?, ?, ?, ?)`
+  ).run(id, d.email.toLowerCase(), d.name, hash, salt, d.weekly_goal, d.followup_days, now, now);
+
+  db.prepare(
+    "INSERT INTO settings (key, value) VALUES ('allow_signup', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  ).run(d.allow_signup ? 'true' : 'false');
+
+  createSession(req, res, id);
+  const created = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow;
+  res.status(201).json({ user: sanitizeUser(created) });
+});
+
 authRouter.post('/register', (req, res) => {
   if (!isSignupAllowed()) {
     res.status(403).json({ error: 'Les nouvelles inscriptions sont désactivées sur cette instance.' });

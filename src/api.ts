@@ -39,6 +39,18 @@ export const api = {
         publicUrl: string;
         oauth: { google: boolean; github: boolean };
       }>('/api/auth/status'),
+    setup: (payload: {
+      name: string;
+      email: string;
+      password: string;
+      weekly_goal: number;
+      followup_days: number;
+      allow_signup: boolean;
+    }) =>
+      request<{ user: UserProfile }>('/api/auth/setup', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
     register: (payload: { name: string; email: string; password: string }) =>
       request<{ user: UserProfile }>('/api/auth/register', {
         method: 'POST',

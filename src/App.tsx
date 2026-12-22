@@ -22,6 +22,7 @@ import type {
 } from './types';
 import { BrandLogo } from './components/BrandLogo';
 import { AuthScreen } from './components/AuthScreen';
+import { SetupWizard } from './components/SetupWizard';
 import { DashboardView } from './components/DashboardView';
 
 // Chargement paresseux des modules lourds (notamment pdfjs-dist / mammoth dans l'ATS)
@@ -48,8 +49,9 @@ type Tab = 'dashboard' | 'agenda' | 'documents' | 'ats' | 'stats' | 'mcp' | 'set
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
+    if (typeof window !== 'undefined') {
+      const saved = window.localStorage.getItem('ch_theme');
+      if (saved === 'light' || saved === 'dark') return saved;
     }
     return 'light';
   });
@@ -96,6 +98,11 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    try {
+      window.localStorage.setItem('ch_theme', theme);
+    } catch {
+      // ignore
+    }
   }, [theme]);
 
   const refreshData = useCallback(async () => {
@@ -151,6 +158,9 @@ export default function App() {
   }
 
   if (!authState.authenticated || !authState.user) {
+    if (!authState.hasUsers) {
+      return <SetupWizard onCompleted={() => void checkAuth()} />;
+    }
     return (
       <AuthScreen
         allowSignup={authState.allowSignup}
