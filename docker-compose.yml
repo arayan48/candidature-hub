@@ -1,0 +1,18 @@
+services:
+  candidature-hub:
+    build: .
+    container_name: candidature-hub
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DATA_DIR: /app/data
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - candidature_hub_data:/app/data
+
+volumes:
+  candidature_hub_data:
