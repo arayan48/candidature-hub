@@ -560,8 +560,8 @@ function buildMcpServer(token: AuthenticatedMcpToken): McpServer {
                 globalScore: result.globalScore,
                 verdict: result.verdict,
                 subscores: result.subscores,
-                matchedKeywords: result.keywords.filter((k) => k.found).map((k) => k.term),
-                missingKeywords: result.keywords.filter((k) => !k.found).map((k) => k.term),
+                matchedKeywords: result.keywords.filter((k) => k.foundInCv).map((k) => k.term),
+                missingKeywords: result.keywords.filter((k) => !k.foundInCv).map((k) => k.term),
                 issues: result.issues.map((i) => ({
                   severity: i.severity,
                   title: i.title,

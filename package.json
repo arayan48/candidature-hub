@@ -24,6 +24,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.1.4",
     "@types/compression": "^1.7.5",
     "@types/express": "^5.0.2",
     "@types/node": "^22.15.0",
@@ -32,6 +33,7 @@
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
     "esbuild": "^0.25.4",
+    "tailwindcss": "^4.1.4",
     "tsx": "^4.19.4",
     "typescript": "~5.8.3",
     "vite": "^6.3.5"

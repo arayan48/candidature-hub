@@ -113,8 +113,6 @@ export interface Application {
   offer_text: string;
   notes: string;
   checklist: ChecklistItem[];
-  contacts_count?: number;
-  upcoming_interviews_count?: number;
   contacts?: Contact[];
   interviews?: Interview[];
   timeline?: TimelineEvent[];
@@ -211,7 +209,7 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   postule: 'Postulé',
   relance: 'Relancé',
   entretien_rh: 'Entretien RH',
-  entretien_tech: 'Entretien technique',
+  entretien_tech: 'Technique',
   positif: 'Positif',
   negatif: 'Négatif',
   sans_reponse: 'Sans réponse',
@@ -269,3 +267,12 @@ export const EMAIL_TEMPLATES: { id: string; title: string; subject: string; body
     body: `Bonjour,\n\nJe vous remercie pour votre retour concernant le poste de {{poste}}.\n\nMême si l'issue n'est pas favorable cette fois-ci, je reste attentif aux prochaines opportunités chez {{entreprise}} et serais ravi si vous acceptiez de me partager un bref retour sur mon profil.\n\nBonne continuation,\n{{nom}}`,
   },
 ];
+
+export function formatParisDate(iso: string | null, withTime = true): string {
+  if (!iso) return '—';
+  return new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris',
+    dateStyle: 'short',
+    ...(withTime ? { timeStyle: 'short' } : {}),
+  }).format(new Date(iso));
+}

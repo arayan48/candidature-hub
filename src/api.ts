@@ -59,13 +59,21 @@ export const api = {
     login: (payload: { email: string; password: string }) =>
       request<{ user?: UserProfile; requires2fa?: boolean; challengeToken?: string }>(
         '/api/auth/login',
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        }
+        { method: 'POST', body: JSON.stringify(payload) }
       ),
     login2fa: (payload: { challengeToken: string; code: string }) =>
       request<{ user: UserProfile }>('/api/auth/login/2fa', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+    updateProfile: (payload: { name?: string; weekly_goal?: number; followup_days?: number }) =>
+      request<{ user: UserProfile }>('/api/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    changePassword: (payload: { current_password?: string; new_password: string }) =>
+      request<{ ok: boolean }>('/api/auth/password', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
@@ -83,17 +91,6 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ code }),
       }),
-    logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
-    updateProfile: (payload: { name?: string; weekly_goal?: number; followup_days?: number }) =>
-      request<{ user: UserProfile }>('/api/auth/profile', {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      }),
-    changePassword: (payload: { current_password?: string; new_password: string }) =>
-      request<{ ok: boolean }>('/api/auth/password', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
     sessions: () => request<{ items: SessionItem[]; currentSessionId: string }>('/api/auth/sessions'),
     revokeSession: (id: string) =>
       request<{ ok: boolean }>(`/api/auth/sessions/${id}`, { method: 'DELETE' }),
@@ -106,10 +103,7 @@ export const api = {
     list: () => request<{ items: Application[] }>('/api/applications'),
     get: (id: string) => request<Application>(`/api/applications/${id}`),
     create: (payload: Partial<Application>) =>
-      request<Application>('/api/applications', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
+      request<Application>('/api/applications', { method: 'POST', body: JSON.stringify(payload) }),
     update: (id: string, payload: Partial<Application>) =>
       request<Application>(`/api/applications/${id}`, {
         method: 'PATCH',
@@ -143,18 +137,13 @@ export const api = {
       duration_min: number;
       location_or_link?: string;
       prep_notes?: string;
-    }) =>
-      request<Interview>('/api/interviews', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
+    }) => request<Interview>('/api/interviews', { method: 'POST', body: JSON.stringify(payload) }),
     update: (id: string, payload: Partial<Omit<Interview, 'completed'>> & { completed?: boolean }) =>
       request<Interview>(`/api/interviews/${id}`, {
         method: 'PATCH',
         body: JSON.stringify(payload),
       }),
-    delete: (id: string) =>
-      request<{ ok: boolean }>(`/api/interviews/${id}`, { method: 'DELETE' }),
+    delete: (id: string) => request<{ ok: boolean }>(`/api/interviews/${id}`, { method: 'DELETE' }),
   },
 
   cvs: {
@@ -167,16 +156,7 @@ export const api = {
       file_name?: string | null;
       content_text: string;
       notes?: string;
-    }) =>
-      request<SavedCv>('/api/cvs', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
-    update: (id: string, payload: Partial<SavedCv>) =>
-      request<SavedCv>(`/api/cvs/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      }),
+    }) => request<SavedCv>('/api/cvs', { method: 'POST', body: JSON.stringify(payload) }),
     delete: (id: string) => request<{ ok: boolean }>(`/api/cvs/${id}`, { method: 'DELETE' }),
   },
 
@@ -187,16 +167,7 @@ export const api = {
       category: CoverLetter['category'];
       content_text: string;
       notes?: string;
-    }) =>
-      request<CoverLetter>('/api/letters', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
-    update: (id: string, payload: Partial<CoverLetter>) =>
-      request<CoverLetter>(`/api/letters/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      }),
+    }) => request<CoverLetter>('/api/letters', { method: 'POST', body: JSON.stringify(payload) }),
     delete: (id: string) => request<{ ok: boolean }>(`/api/letters/${id}`, { method: 'DELETE' }),
   },
 

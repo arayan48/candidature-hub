@@ -7,9 +7,11 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Menu,
   Moon,
   Settings,
   Sun,
+  X,
 } from 'lucide-react';
 import { api } from './api';
 import type {
@@ -20,32 +22,23 @@ import type {
   SavedCv,
   UserProfile,
 } from './types';
-import { BrandLogo } from './components/BrandLogo';
-import { AuthScreen } from './components/AuthScreen';
-import { SetupWizard } from './components/SetupWizard';
-import { DashboardView } from './components/DashboardView';
+import { BrandLogo, SkeletonPage } from './components/ui';
+import { SetupWizard } from './pages/SetupWizard';
+import { AuthPage } from './pages/AuthPage';
+import { ApplicationsPage } from './pages/ApplicationsPage';
 
-// Chargement paresseux des modules lourds (notamment pdfjs-dist / mammoth dans l'ATS)
-const AgendaView = lazy(() =>
-  import('./components/AgendaView').then((m) => ({ default: m.AgendaView }))
+const AgendaPage = lazy(() => import('./pages/AgendaPage').then((m) => ({ default: m.AgendaPage })));
+const DocumentsPage = lazy(() =>
+  import('./pages/DocumentsPage').then((m) => ({ default: m.DocumentsPage }))
 );
-const DocumentsView = lazy(() =>
-  import('./components/DocumentsView').then((m) => ({ default: m.DocumentsView }))
-);
-const AtsView = lazy(() =>
-  import('./components/AtsView').then((m) => ({ default: m.AtsView }))
-);
-const StatsView = lazy(() =>
-  import('./components/StatsView').then((m) => ({ default: m.StatsView }))
-);
-const McpAccessView = lazy(() =>
-  import('./components/McpAccessView').then((m) => ({ default: m.McpAccessView }))
-);
-const SettingsView = lazy(() =>
-  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
+const AtsPage = lazy(() => import('./pages/AtsPage').then((m) => ({ default: m.AtsPage })));
+const StatsPage = lazy(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })));
+const McpPage = lazy(() => import('./pages/McpPage').then((m) => ({ default: m.McpPage })));
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
 
-type Tab = 'dashboard' | 'agenda' | 'documents' | 'ats' | 'stats' | 'mcp' | 'settings';
+type Tab = 'applications' | 'agenda' | 'documents' | 'ats' | 'stats' | 'mcp' | 'settings';
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -56,7 +49,9 @@ export default function App() {
     return 'light';
   });
 
-  const [authState, setAuthState] = useState<{
+  const [mobileMenu, setMobileMenu] = useState(false);
+
+  const [auth, setAuth] = useState<{
     loading: boolean;
     authenticated: boolean;
     user: UserProfile | null;
@@ -69,7 +64,7 @@ export default function App() {
     authenticated: false,
     user: null,
     allowSignup: true,
-    hasUsers: false,
+    hasUsers: true,
     publicUrl: typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000',
     oauth: { google: false, github: false },
   });
@@ -79,7 +74,7 @@ export default function App() {
       const t = new URLSearchParams(window.location.search).get('tab');
       if (t === 'settings') return 'settings';
     }
-    return 'dashboard';
+    return 'applications';
   });
 
   const [applications, setApplications] = useState<Application[]>([]);
@@ -122,21 +117,19 @@ export default function App() {
 
   const checkAuth = useCallback(async () => {
     try {
-      const status = await api.auth.status();
-      setAuthState({
+      const s = await api.auth.status();
+      setAuth({
         loading: false,
-        authenticated: status.authenticated,
-        user: status.user,
-        allowSignup: status.allowSignup,
-        hasUsers: status.hasUsers,
-        publicUrl: status.publicUrl,
-        oauth: status.oauth,
+        authenticated: s.authenticated,
+        user: s.user,
+        allowSignup: s.allowSignup,
+        hasUsers: s.hasUsers,
+        publicUrl: s.publicUrl,
+        oauth: s.oauth,
       });
-      if (status.authenticated) {
-        await refreshData();
-      }
+      if (s.authenticated) await refreshData();
     } catch {
-      setAuthState((prev) => ({ ...prev, loading: false }));
+      setAuth((prev) => ({ ...prev, loading: false }));
     }
   }, [refreshData]);
 
@@ -144,204 +137,244 @@ export default function App() {
     void checkAuth();
   }, [checkAuth]);
 
-  const handleLogout = async () => {
-    await api.auth.logout();
-    setAuthState((prev) => ({ ...prev, authenticated: false, user: null }));
-  };
-
-  if (authState.loading) {
+  if (auth.loading) {
     return (
-      <div className="auth-shell">
-        <div className="text-muted">Chargement...</div>
+      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+        <div className="h-6 w-6 rounded-full border-2 border-zinc-300 border-t-blue-600 animate-spin" />
       </div>
     );
   }
 
-  if (!authState.authenticated || !authState.user) {
-    if (!authState.hasUsers) {
+  if (!auth.authenticated || !auth.user) {
+    if (!auth.hasUsers) {
       return <SetupWizard onCompleted={() => void checkAuth()} />;
     }
     return (
-      <AuthScreen
-        allowSignup={authState.allowSignup}
-        hasUsers={authState.hasUsers}
-        oauth={authState.oauth}
+      <AuthPage
+        allowSignup={auth.allowSignup}
+        oauth={auth.oauth}
         authError={authError}
         onSuccess={() => void checkAuth()}
       />
     );
   }
 
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <button
-          type="button"
-          className="brand brand-btn"
-          onClick={() => setTab('dashboard')}
-          aria-label="Accueil"
-          title="Candidature Hub"
-        >
-          <BrandLogo size={28} />
-        </button>
+  const mainNav: { id: Tab; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: 'applications', label: 'Candidatures', icon: <LayoutDashboard size={15} />, badge: analytics?.total },
+    { id: 'agenda', label: 'Agenda', icon: <Calendar size={15} />, badge: analytics?.followupsDue || undefined },
+    { id: 'documents', label: 'Documents', icon: <FileText size={15} /> },
+    { id: 'ats', label: 'Analyseur ATS', icon: <Gauge size={15} /> },
+    { id: 'stats', label: 'Statistiques', icon: <BarChart3 size={15} /> },
+  ];
 
-        <nav className="step-tabs" aria-label="Navigation">
+  const systemNav: { id: Tab; label: string; icon: React.ReactNode }[] = [
+    { id: 'mcp', label: 'Clés MCP', icon: <KeyRound size={15} /> },
+    { id: 'settings', label: 'Paramètres', icon: <Settings size={15} /> },
+  ];
+
+  const selectTab = (next: Tab) => {
+    setTab(next);
+    setMobileMenu(false);
+  };
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between bg-zinc-50 border-r border-zinc-200 dark:bg-zinc-900/60 dark:border-zinc-800">
+      <div>
+        <div className="flex h-14 items-center justify-between px-4 border-b border-zinc-200 dark:border-zinc-800">
           <button
             type="button"
-            className={`step-tab ${tab === 'dashboard' ? 'active' : ''}`}
-            onClick={() => setTab('dashboard')}
+            onClick={() => selectTab('applications')}
+            aria-label="Accueil"
+            className="inline-flex items-center cursor-pointer"
           >
-            <LayoutDashboard size={14} />
-            Candidatures
-            {analytics && <span className="step-badge">{analytics.total}</span>}
+            <BrandLogo size={26} />
           </button>
-
           <button
             type="button"
-            className={`step-tab ${tab === 'agenda' ? 'active' : ''}`}
-            onClick={() => setTab('agenda')}
+            onClick={() => setMobileMenu(false)}
+            className="md:hidden inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
+            aria-label="Fermer le menu"
           >
-            <Calendar size={14} />
-            Agenda
-            {analytics && analytics.followupsDue > 0 && (
-              <span className="step-badge badge-warn">{analytics.followupsDue}</span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            className={`step-tab ${tab === 'documents' ? 'active' : ''}`}
-            onClick={() => setTab('documents')}
-          >
-            <FileText size={14} />
-            Documents
-          </button>
-
-          <button
-            type="button"
-            className={`step-tab ${tab === 'ats' ? 'active' : ''}`}
-            onClick={() => setTab('ats')}
-          >
-            <Gauge size={14} />
-            ATS
-          </button>
-
-          <button
-            type="button"
-            className={`step-tab ${tab === 'stats' ? 'active' : ''}`}
-            onClick={() => setTab('stats')}
-          >
-            <BarChart3 size={14} />
-            Stats
-          </button>
-
-          <button
-            type="button"
-            className={`step-tab ${tab === 'mcp' ? 'active' : ''}`}
-            onClick={() => setTab('mcp')}
-          >
-            <KeyRound size={14} />
-            MCP
-          </button>
-        </nav>
-
-        <div className="topbar-actions">
-          <button
-            type="button"
-            className={`btn btn-icon ${tab === 'settings' ? 'active' : ''}`}
-            onClick={() => setTab('settings')}
-            aria-label="Paramètres"
-            title="Paramètres"
-          >
-            <Settings size={16} />
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-icon"
-            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-            aria-label={theme === 'light' ? 'Mode sombre' : 'Mode clair'}
-            title={theme === 'light' ? 'Mode sombre' : 'Mode clair'}
-          >
-            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-icon"
-            onClick={() => void handleLogout()}
-            aria-label="Déconnexion"
-            title="Déconnexion"
-          >
-            <LogOut size={16} />
+            <X size={16} />
           </button>
         </div>
-      </header>
 
-      <main className="hub-main">
-        {tab === 'dashboard' && (
-          <DashboardView
-            applications={applications}
-            analytics={analytics}
-            cvs={cvs}
-            letters={letters}
-            onRefresh={refreshData}
-            onOpenInAts={(app) => {
-              setAtsAppId(app.id);
-              setAtsCvId(app.cv_id);
-              setTab('ats');
-            }}
-          />
-        )}
+        <nav className="p-2.5 space-y-0.5" aria-label="Navigation principale">
+          {mainNav.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => selectTab(item.id)}
+                className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-[13px] font-medium cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-zinc-200/80 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50'
+                    : 'text-zinc-600 hover:bg-zinc-200/50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  {item.icon}
+                  {item.label}
+                </span>
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
 
-        <Suspense fallback={<div className="hub-container text-muted">Chargement...</div>}>
-          {tab === 'agenda' && (
-            <AgendaView
+        <div className="mx-3 my-1 border-t border-zinc-200 dark:border-zinc-800" />
+
+        <nav className="p-2.5 space-y-0.5" aria-label="Système">
+          {systemNav.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => selectTab(item.id)}
+                className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-zinc-200/80 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50'
+                    : 'text-zinc-600 hover:bg-zinc-200/50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100'
+                }`}
+              >
+                {item.icon}
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">
+              {auth.user.name}
+            </div>
+            <div className="text-[11px] text-zinc-500 truncate">{auth.user.email}</div>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+              title={theme === 'light' ? 'Mode sombre' : 'Mode clair'}
+              aria-label={theme === 'light' ? 'Mode sombre' : 'Mode clair'}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 cursor-pointer"
+            >
+              {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await api.auth.logout();
+                setAuth((prev) => ({ ...prev, authenticated: false, user: null }));
+              }}
+              title="Déconnexion"
+              aria-label="Déconnexion"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 cursor-pointer"
+            >
+              <LogOut size={14} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-white dark:bg-zinc-950">
+      {/* Sidebar desktop */}
+      <aside className="hidden md:block w-56 shrink-0">{sidebarContent}</aside>
+
+      {/* Sidebar mobile */}
+      {mobileMenu && (
+        <div className="fixed inset-0 z-50 flex md:hidden bg-black/40" onClick={() => setMobileMenu(false)}>
+          <aside className="w-60 h-full" onClick={(e) => e.stopPropagation()}>
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+
+      {/* Workspace */}
+      <div className="flex flex-1 flex-col min-w-0 overflow-y-auto">
+        <div className="flex md:hidden h-12 items-center justify-between border-b border-zinc-200 px-4 dark:border-zinc-800">
+          <button
+            type="button"
+            onClick={() => setMobileMenu(true)}
+            aria-label="Menu"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-600 dark:text-zinc-300"
+          >
+            <Menu size={18} />
+          </button>
+          <BrandLogo size={24} />
+          <div className="w-8" />
+        </div>
+
+        <main className="flex-1">
+          {tab === 'applications' && (
+            <ApplicationsPage
               applications={applications}
-              interviews={interviews}
-              user={authState.user}
-              onRefresh={refreshData}
-            />
-          )}
-
-          {tab === 'documents' && (
-            <DocumentsView
+              analytics={analytics}
               cvs={cvs}
               letters={letters}
               onRefresh={refreshData}
-              onAnalyzeCv={(cv) => {
-                setAtsCvId(cv.id);
+              onOpenInAts={(app) => {
+                setAtsAppId(app.id);
+                setAtsCvId(app.cv_id);
                 setTab('ats');
               }}
-              onAnalyzeLetter={() => {
-                setTab('ats');
-              }}
             />
           )}
 
-          {tab === 'ats' && (
-            <AtsView
-              cvs={cvs}
-              applications={applications}
-              initialCvId={atsCvId}
-              initialApplicationId={atsAppId}
-              onRefresh={refreshData}
-            />
-          )}
+          <Suspense fallback={<SkeletonPage />}>
+            {tab === 'agenda' && (
+              <AgendaPage
+                applications={applications}
+                interviews={interviews}
+                user={auth.user}
+                onRefresh={refreshData}
+              />
+            )}
 
-          {tab === 'stats' && <StatsView analytics={analytics} />}
+            {tab === 'documents' && (
+              <DocumentsPage
+                cvs={cvs}
+                letters={letters}
+                onRefresh={refreshData}
+                onAnalyzeCv={(cv) => {
+                  setAtsCvId(cv.id);
+                  setTab('ats');
+                }}
+                onAnalyzeLetter={() => setTab('ats')}
+              />
+            )}
 
-          {tab === 'mcp' && <McpAccessView publicUrl={authState.publicUrl} />}
+            {tab === 'ats' && (
+              <AtsPage
+                cvs={cvs}
+                applications={applications}
+                initialCvId={atsCvId}
+                initialApplicationId={atsAppId}
+                onRefresh={refreshData}
+              />
+            )}
 
-          {tab === 'settings' && (
-            <SettingsView
-              user={authState.user}
-              oauth={authState.oauth}
-              onUserUpdated={checkAuth}
-            />
-          )}
-        </Suspense>
-      </main>
+            {tab === 'stats' && <StatsPage analytics={analytics} />}
+
+            {tab === 'mcp' && <McpPage publicUrl={auth.publicUrl} />}
+
+            {tab === 'settings' && (
+              <SettingsPage user={auth.user} oauth={auth.oauth} onUserUpdated={checkAuth} />
+            )}
+          </Suspense>
+        </main>
+      </div>
     </div>
   );
 }
