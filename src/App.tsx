@@ -165,10 +165,15 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="brand">
-          <BrandLogo size={26} />
-          <h1 className="brand-title">Candidature Hub</h1>
-        </div>
+        <button
+          type="button"
+          className="brand brand-btn"
+          onClick={() => setTab('dashboard')}
+          aria-label="Accueil"
+          title="Candidature Hub"
+        >
+          <BrandLogo size={28} />
+        </button>
 
         <nav className="step-tabs" aria-label="Navigation">
           <button

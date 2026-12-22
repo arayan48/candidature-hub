@@ -31,6 +31,7 @@ export interface UserProfile {
   has_password: boolean;
   weekly_goal: number;
   followup_days: number;
+  totp_enabled: boolean;
   oauth_providers: { provider: 'google' | 'github'; provider_email: string | null; created_at: string }[];
   created_at: string;
 }

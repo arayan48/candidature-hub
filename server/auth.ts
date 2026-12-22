@@ -142,6 +142,7 @@ export function sanitizeUser(user: UserRow) {
     has_password: Boolean(user.password_hash),
     weekly_goal: user.weekly_goal,
     followup_days: user.followup_days,
+    totp_enabled: Boolean(user.totp_enabled),
     oauth_providers: oauthRows,
     created_at: user.created_at,
   };

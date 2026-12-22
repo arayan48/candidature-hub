@@ -45,9 +45,31 @@ export const api = {
         body: JSON.stringify(payload),
       }),
     login: (payload: { email: string; password: string }) =>
-      request<{ user: UserProfile }>('/api/auth/login', {
+      request<{ user?: UserProfile; requires2fa?: boolean; challengeToken?: string }>(
+        '/api/auth/login',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      ),
+    login2fa: (payload: { challengeToken: string; code: string }) =>
+      request<{ user: UserProfile }>('/api/auth/login/2fa', {
         method: 'POST',
         body: JSON.stringify(payload),
+      }),
+    setup2fa: () =>
+      request<{ secret: string; uri: string; qrDataUrl: string }>('/api/auth/2fa/setup', {
+        method: 'POST',
+      }),
+    enable2fa: (code: string) =>
+      request<{ ok: boolean; backupCodes: string[] }>('/api/auth/2fa/enable', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      }),
+    disable2fa: (code: string) =>
+      request<{ ok: boolean }>('/api/auth/2fa/disable', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
       }),
     logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
     updateProfile: (payload: { name?: string; weekly_goal?: number; followup_days?: number }) =>

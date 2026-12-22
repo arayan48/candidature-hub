@@ -48,6 +48,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState('');
+
   const [error, setError] = useState<string | null>(authError || null);
   const [loading, setLoading] = useState(false);
 
@@ -56,12 +60,21 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setError(null);
     setLoading(true);
     try {
-      if (mode === 'register') {
+      if (challengeToken) {
+        await api.auth.login2fa({ challengeToken, code: totpCode });
+        onSuccess();
+      } else if (mode === 'register') {
         await api.auth.register({ name, email, password });
+        onSuccess();
       } else {
-        await api.auth.login({ email, password });
+        const res = await api.auth.login({ email, password });
+        if (res.requires2fa && res.challengeToken) {
+          setChallengeToken(res.challengeToken);
+          setTotpCode('');
+        } else {
+          onSuccess();
+        }
       }
-      onSuccess();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur de connexion');
     } finally {
@@ -74,110 +87,144 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   return (
     <div className="auth-shell">
       <div className="auth-card">
-        <div className="auth-brand">
-          <BrandLogo size={32} />
-          <h1>Candidature Hub</h1>
+        <div className="auth-logo-center">
+          <BrandLogo size={38} />
         </div>
 
-        {allowSignup && (
-          <div className="auth-tabs" role="tablist">
-            <button
-              type="button"
-              className={`auth-tab ${mode === 'login' ? 'active' : ''}`}
-              onClick={() => {
-                setMode('login');
-                setError(null);
-              }}
-            >
-              Connexion
-            </button>
-            <button
-              type="button"
-              className={`auth-tab ${mode === 'register' ? 'active' : ''}`}
-              onClick={() => {
-                setMode('register');
-                setError(null);
-              }}
-            >
-              Créer un compte
-            </button>
-          </div>
-        )}
-
-        {hasOAuth && (
-          <>
-            <div className="oauth-stack">
-              {oauth.google && (
-                <a href="/api/auth/oauth/google" className="btn-secondary btn-full">
-                  <GoogleIcon />
-                  Continuer avec Google
-                </a>
-              )}
-              {oauth.github && (
-                <a href="/api/auth/oauth/github" className="btn-secondary btn-full">
-                  <GitHubIcon />
-                  Continuer avec GitHub
-                </a>
-              )}
-            </div>
-            <div className="auth-divider">
-              <span>ou</span>
-            </div>
-          </>
-        )}
-
-        <form className="auth-form" onSubmit={handleSubmit}>
-          {mode === 'register' && (
+        {challengeToken ? (
+          <form className="auth-form" onSubmit={handleSubmit}>
+            <h2 className="auth-heading">Double authentification</h2>
             <label className="field-label">
-              <span>Nom</span>
+              <span>Code à 6 chiffres ou code de secours</span>
               <input
                 type="text"
-                className="field-input"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                className="field-input cell-mono"
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value)}
+                placeholder="000000"
+                autoComplete="one-time-code"
                 required
-                minLength={2}
-                autoComplete="name"
+                autoFocus
               />
             </label>
-          )}
+            {error && <div className="alert-error">{error}</div>}
+            <button type="submit" className="btn-primary btn-full" disabled={loading}>
+              {loading ? 'Vérification...' : 'Vérifier'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary btn-full"
+              onClick={() => {
+                setChallengeToken(null);
+                setError(null);
+              }}
+            >
+              Retour
+            </button>
+          </form>
+        ) : (
+          <>
+            {allowSignup && (
+              <div className="auth-tabs" role="tablist">
+                <button
+                  type="button"
+                  className={`auth-tab ${mode === 'login' ? 'active' : ''}`}
+                  onClick={() => {
+                    setMode('login');
+                    setError(null);
+                  }}
+                >
+                  Connexion
+                </button>
+                <button
+                  type="button"
+                  className={`auth-tab ${mode === 'register' ? 'active' : ''}`}
+                  onClick={() => {
+                    setMode('register');
+                    setError(null);
+                  }}
+                >
+                  Créer un compte
+                </button>
+              </div>
+            )}
 
-          <label className="field-label">
-            <span>Adresse e-mail</span>
-            <input
-              type="email"
-              className="field-input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-              autoFocus={mode === 'login'}
-            />
-          </label>
+            {hasOAuth && (
+              <>
+                <div className="oauth-stack">
+                  {oauth.google && (
+                    <a href="/api/auth/oauth/google" className="btn-secondary btn-full">
+                      <GoogleIcon />
+                      Continuer avec Google
+                    </a>
+                  )}
+                  {oauth.github && (
+                    <a href="/api/auth/oauth/github" className="btn-secondary btn-full">
+                      <GitHubIcon />
+                      Continuer avec GitHub
+                    </a>
+                  )}
+                </div>
+                <div className="auth-divider">
+                  <span>ou</span>
+                </div>
+              </>
+            )}
 
-          <label className="field-label">
-            <span>Mot de passe</span>
-            <input
-              type="password"
-              className="field-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={mode === 'register' ? 8 : 1}
-              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-            />
-          </label>
+            <form className="auth-form" onSubmit={handleSubmit}>
+              {mode === 'register' && (
+                <label className="field-label">
+                  <span>Nom</span>
+                  <input
+                    type="text"
+                    className="field-input"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    minLength={2}
+                    autoComplete="name"
+                  />
+                </label>
+              )}
 
-          {error && <div className="alert-error">{error}</div>}
+              <label className="field-label">
+                <span>Adresse e-mail</span>
+                <input
+                  type="email"
+                  className="field-input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoComplete="email"
+                  autoFocus={mode === 'login'}
+                />
+              </label>
 
-          <button type="submit" className="btn-primary btn-full" disabled={loading}>
-            {loading
-              ? 'Chargement...'
-              : mode === 'register'
-                ? 'Créer mon compte'
-                : 'Se connecter'}
-          </button>
-        </form>
+              <label className="field-label">
+                <span>Mot de passe</span>
+                <input
+                  type="password"
+                  className="field-input"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={mode === 'register' ? 8 : 1}
+                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                />
+              </label>
+
+              {error && <div className="alert-error">{error}</div>}
+
+              <button type="submit" className="btn-primary btn-full" disabled={loading}>
+                {loading
+                  ? 'Chargement...'
+                  : mode === 'register'
+                    ? 'Créer mon compte'
+                    : 'Se connecter'}
+              </button>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );

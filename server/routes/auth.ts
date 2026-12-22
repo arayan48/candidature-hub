@@ -9,6 +9,7 @@ import {
   getPublicUrl,
   getSessionFromRequest,
   hashPassword,
+  hashSecret,
   isHttpsRequest,
   isSignupAllowed,
   OAUTH_STATE_COOKIE,
@@ -18,8 +19,19 @@ import {
   verifyPassword,
 } from '../auth.js';
 import { db, newId, nowIso, type OAuthAccountRow, type UserRow } from '../db.js';
+import {
+  buildOtpAuthUri,
+  generateBackupCodes,
+  generateQrDataUrl,
+  generateTotpSecret,
+  verifyTotpCode,
+} from '../totp.js';
 
 export const authRouter = Router();
+
+// Challenges 2FA temporaires (5 min max, en mémoire)
+const pending2faChallenges = new Map<string, { userId: string; expiresAt: number }>();
+const pendingTotpSetup = new Map<string, { secret: string; expiresAt: number }>();
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, 'Nom requis (2 caractères min.)').max(80),
@@ -108,8 +120,138 @@ authRouter.post('/login', (req, res) => {
     return;
   }
 
+  if (user.totp_enabled && user.totp_secret) {
+    const challengeToken = crypto.randomBytes(24).toString('hex');
+    pending2faChallenges.set(challengeToken, {
+      userId: user.id,
+      expiresAt: Date.now() + 5 * 60_000,
+    });
+    res.json({ requires2fa: true, challengeToken });
+    return;
+  }
+
   createSession(req, res, user.id);
   res.json({ user: sanitizeUser(user) });
+});
+
+authRouter.post('/login/2fa', (req, res) => {
+  const challengeToken = typeof req.body?.challengeToken === 'string' ? req.body.challengeToken : '';
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  const pending = pending2faChallenges.get(challengeToken);
+  if (!pending || pending.expiresAt <= Date.now()) {
+    pending2faChallenges.delete(challengeToken);
+    res.status(401).json({ error: 'Session de vérification expirée. Reconnecte-toi.' });
+    return;
+  }
+
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(pending.userId) as
+    | UserRow
+    | undefined;
+  if (!user || !user.totp_secret) {
+    res.status(401).json({ error: 'Compte introuvable.' });
+    return;
+  }
+
+  let valid = verifyTotpCode(user.totp_secret, code);
+
+  if (!valid) {
+    // Vérifier les codes de secours (hachés SHA-256)
+    let hashes: string[] = [];
+    try {
+      hashes = JSON.parse(user.backup_codes_json || '[]');
+    } catch {
+      hashes = [];
+    }
+    const normalized = code.toUpperCase();
+    const h = hashSecret(normalized);
+    const idx = hashes.indexOf(h);
+    if (idx !== -1) {
+      valid = true;
+      hashes.splice(idx, 1);
+      db.prepare('UPDATE users SET backup_codes_json = ?, updated_at = ? WHERE id = ?').run(
+        JSON.stringify(hashes),
+        nowIso(),
+        user.id
+      );
+    }
+  }
+
+  if (!valid) {
+    res.status(401).json({ error: 'Code de vérification invalide.' });
+    return;
+  }
+
+  pending2faChallenges.delete(challengeToken);
+  createSession(req, res, user.id);
+  res.json({ user: sanitizeUser(user) });
+});
+
+authRouter.post('/2fa/setup', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const u = req.user!;
+  const secret = generateTotpSecret();
+  pendingTotpSetup.set(u.id, { secret, expiresAt: Date.now() + 10 * 60_000 });
+  const uri = buildOtpAuthUri(u.email, secret);
+  const qrDataUrl = await generateQrDataUrl(uri);
+  res.json({ secret, uri, qrDataUrl });
+});
+
+authRouter.post('/2fa/enable', requireAuth, (req: AuthenticatedRequest, res) => {
+  const u = req.user!;
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  const pending = pendingTotpSetup.get(u.id);
+  if (!pending || pending.expiresAt <= Date.now()) {
+    res.status(400).json({ error: 'Configuration 2FA expirée. Recommence.' });
+    return;
+  }
+  if (!verifyTotpCode(pending.secret, code)) {
+    res.status(400).json({ error: 'Code à 6 chiffres invalide.' });
+    return;
+  }
+
+  const backupCodes = generateBackupCodes(8);
+  const backupHashes = backupCodes.map((c) => hashSecret(c));
+  db.prepare(
+    `UPDATE users SET totp_secret = ?, totp_enabled = 1, backup_codes_json = ?, updated_at = ? WHERE id = ?`
+  ).run(pending.secret, JSON.stringify(backupHashes), nowIso(), u.id);
+  pendingTotpSetup.delete(u.id);
+
+  res.json({ ok: true, backupCodes });
+});
+
+authRouter.post('/2fa/disable', requireAuth, (req: AuthenticatedRequest, res) => {
+  const u = req.user!;
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  if (!u.totp_enabled || !u.totp_secret) {
+    res.status(400).json({ error: 'La 2FA n’est pas activée.' });
+    return;
+  }
+  if (!verifyTotpCode(u.totp_secret, code)) {
+    res.status(400).json({ error: 'Code à 6 chiffres invalide.' });
+    return;
+  }
+  db.prepare(
+    `UPDATE users SET totp_secret = NULL, totp_enabled = 0, backup_codes_json = '[]', updated_at = ? WHERE id = ?`
+  ).run(nowIso(), u.id);
+  res.json({ ok: true });
+});
+
+authRouter.get('/export-json', requireAuth, (req: AuthenticatedRequest, res) => {
+  const uid = req.user!.id;
+  const payload = {
+    exported_at: nowIso(),
+    user: sanitizeUser(req.user!),
+    applications: db.prepare('SELECT * FROM applications WHERE user_id = ?').all(uid),
+    cvs: db.prepare('SELECT * FROM cvs WHERE user_id = ?').all(uid),
+    cover_letters: db.prepare('SELECT * FROM cover_letters WHERE user_id = ?').all(uid),
+    interviews: db.prepare('SELECT * FROM interviews WHERE user_id = ?').all(uid),
+    contacts: db.prepare('SELECT * FROM contacts WHERE user_id = ?').all(uid),
+  };
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="candidature-hub-backup-${nowIso().slice(0, 10)}.json"`
+  );
+  res.send(JSON.stringify(payload, null, 2));
 });
 
 authRouter.post('/logout', (req, res) => {

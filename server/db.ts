@@ -49,6 +49,9 @@ export interface UserRow {
   role: 'admin' | 'user';
   weekly_goal: number;
   followup_days: number;
+  totp_secret: string | null;
+  totp_enabled: number;
+  backup_codes_json: string;
   created_at: string;
   updated_at: string;
 }
@@ -212,6 +215,9 @@ db.exec(`
     role TEXT NOT NULL DEFAULT 'user',
     weekly_goal INTEGER NOT NULL DEFAULT 5,
     followup_days INTEGER NOT NULL DEFAULT 7,
+    totp_secret TEXT,
+    totp_enabled INTEGER NOT NULL DEFAULT 0,
+    backup_codes_json TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -360,6 +366,18 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_timeline_app ON timeline_events(application_id, created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_audit_user ON mcp_audit_logs(user_id, created_at DESC);
 `);
+
+// Migrations douces pour les bases existantes
+const userCols = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name);
+if (!userCols.includes('totp_secret')) {
+  db.exec('ALTER TABLE users ADD COLUMN totp_secret TEXT');
+}
+if (!userCols.includes('totp_enabled')) {
+  db.exec('ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0');
+}
+if (!userCols.includes('backup_codes_json')) {
+  db.exec("ALTER TABLE users ADD COLUMN backup_codes_json TEXT NOT NULL DEFAULT '[]'");
+}
 
 export const DEFAULT_CHECKLIST = [
   { id: 'cv', label: 'CV adapté à l’offre', done: false },
